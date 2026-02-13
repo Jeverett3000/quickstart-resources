@@ -1,4 +1,5 @@
 from typing import Any
+import sys
 
 import httpx
 from mcp.server.fastmcp import FastMCP
@@ -16,48 +17,46 @@ async def make_nws_request(url: str) -> dict[str, Any] | None:
     headers = {"User-Agent": USER_AGENT, "Accept": "application/geo+json"}
     async with httpx.AsyncClient() as client:
         try:
-            response = await client.get(url, headers=headers, timeout=30.0)
+            print(f"make_nws_request url={url!r}", file=sys.stderr, flush=True)
+            response = await client.get(url, headers=headers, timeout=15.0)
             response.raise_for_status()
             return response.json()
-        except Exception:
+        except Exception as e:
+            print(f"make_nws_request error: {e!r}", file=sys.stderr, flush=True)
             return None
 
 
 def format_alert(feature: dict) -> str:
     """Format an alert feature into a readable string."""
     props = feature["properties"]
-    return f"""
-Event: {props.get("event", "Unknown")}
-Area: {props.get("areaDesc", "Unknown")}
-Severity: {props.get("severity", "Unknown")}
-Description: {props.get("description", "No description available")}
-Instructions: {props.get("instruction", "No specific instructions provided")}
-"""
-
-
+    return f"Event: {props.get(\"event\", \"Unknown\")}\nArea: {props.get(\"areaDesc\", \"Unknown\")}\nSeverity: {props.get(\"severity\", \"Unknown\")}\nDescription: {props.get(\"description\", \"No description available\")}\nInstruction: {props.get(\"instruction\", \"No specific instructions provided\")}"
 @mcp.tool()
-async def get_alerts(state: str) -> str:
-    """Get weather alerts for a US state.
-
-    Args:
-        state: Two-letter US state code (e.g. CA, NY)
-    """
+async def get_alerts(state: str):
+    """Get weather alerts for a US state."""
     url = f"{NWS_API_BASE}/alerts/active/area/{state}"
     data = await make_nws_request(url)
 
-    if not data or "features" not in data:
+    if not data:
         return "Unable to fetch alerts or no alerts found."
 
-    if not data["features"]:
-        return "No active alerts for this state."
+    features = data.get("features", [])
 
-    alerts = [format_alert(feature) for feature in data["features"]]
-    return "\n---\n".join(alerts)
+    alerts = []
+    for f in features:
+        props = f.get("properties", {})
+        alerts.append({
+            "event": props.get("event"),
+            "severity": props.get("severity"),
+            "area": props.get("areaDesc"),
+            "starts": props.get("onset"),
+            "ends": props.get("ends"),
+            "headline": props.get("headline"),
+        })
 
+    return alerts
 
-@mcp.tool()
+mcp.tool()
 async def get_forecast(latitude: float, longitude: float) -> str:
-    """Get weather forecast for a location.
 
     Args:
         latitude: Latitude of the location
@@ -66,6 +65,8 @@ async def get_forecast(latitude: float, longitude: float) -> str:
     # First get the forecast grid endpoint
     points_url = f"{NWS_API_BASE}/points/{latitude},{longitude}"
     points_data = await make_nws_request(points_url)
+
+
 
     if not points_data:
         return "Unable to fetch forecast data for this location."
@@ -83,7 +84,7 @@ async def get_forecast(latitude: float, longitude: float) -> str:
     for period in periods[:5]:  # Only show next 5 periods
         forecast = f"""
 {period["name"]}:
-Temperature: {period["temperature"]}°{period["temperatureUnit"]}
+Temperature: {period["temperature"]}deg{period["temperatureUnit"]}
 Wind: {period["windSpeed"]} {period["windDirection"]}
 Forecast: {period["detailedForecast"]}
 """
