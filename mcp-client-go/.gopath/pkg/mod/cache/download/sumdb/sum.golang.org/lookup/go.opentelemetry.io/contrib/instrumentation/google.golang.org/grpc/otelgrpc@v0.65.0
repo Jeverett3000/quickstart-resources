@@ -1,0 +1,9 @@
+49505715
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.65.0 h1:XmiuHzgJt067+a6kwyAzkhXooYVv3/TOw9cM2VfJgUM=
+go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.65.0/go.mod h1:KDgtbWKTQs4bM+VPUr6WlL9m/WXcmkCcBlIzqxPGzmI=
+
+go.sum database tree
+50013034
+cpkXBBaM37jkwG8cs15n7EPfEYlGanayM2SYra+v6L4=
+
+— sum.golang.org Az3grk62JQMuo5NXiecwBbqgbH878SbZ51TSmvjYj/xmIaWIz+Hw+e2vFHO9qC8lVHDDPcI7s2woJ0TsNZGhv7MQbwQ=

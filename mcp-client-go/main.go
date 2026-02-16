@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -25,8 +26,9 @@ type MCPClient struct {
 }
 
 func NewMCPClient() (*MCPClient, error) {
-	// Load .env file
-	if err := godotenv.Load(); err != nil {
+	// Load .env file if present; ignore missing file so env vars still work in
+	// CI/containers where .env isn't provided.
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("failed to load .env file: %w", err)
 	}
 
@@ -249,8 +251,21 @@ func (c *MCPClient) Cleanup() error {
 }
 
 func main() {
+	if len(os.Args) >= 2 && os.Args[1] == "--dashboard" {
+		addr := ":8080"
+		if len(os.Args) >= 3 {
+			addr = os.Args[2]
+		}
+		if err := RunDashboardServer(addr); err != nil {
+			log.Fatalf("Failed to start dashboard: %v", err)
+		}
+		return
+	}
+
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "Usage: go run main.go <server_script_or_binary> [args...]")
+		fmt.Fprintln(os.Stderr, "Usage:")
+		fmt.Fprintln(os.Stderr, "  go run . --dashboard [addr]")
+		fmt.Fprintln(os.Stderr, "  go run . <server_script_or_binary> [args...]")
 		os.Exit(1)
 	}
 
